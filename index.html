@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaimLens | Text analysis</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f3f5f2;color:#142e36;font:16px/1.5 system-ui;max-width:1060px;padding:3%}
+header,footer,.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #cedad5;padding-bottom:18px}strong{font-size:21px}small,footer,p{color:#456067}
+h1{font:normal clamp(34px,5vw,59px)/1.1 Georgia;margin:36px 0 10px;letter-spacing:-1px}h2{font-size:19px;margin:0 0 15px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0}section{background:white;border:1px solid #dbe2de;border-radius:18px;padding:24px;min-width:0}
+textarea{width:100%;height:150px;background:#fafbf9;border:1px solid #b4c8c3;padding:14px;border-radius:9px;font:18px/1.5 Georgia;resize:vertical}
+button{font:inherit;cursor:pointer;border:0;padding:10px 16px;border-radius:9px;color:white;background:#086859}button:hover{background:#144339}
+#sample{background:transparent;color:#066c5f;padding-left:0;text-decoration:underline}
+#score{font:44px Georgia;color:#066c5f}progress{width:100%;accent-color:#087b68;height:13px;margin:2px 0 14px}
+#details{grid-column:1/-1}#effects>div{border-top:1px solid #e5ebe8;padding:8px;overflow-wrap:anywhere}
+#effects b{font-variant-numeric:tabular-nums}#error{color:#9f351a}footer{font-size:14px;margin-bottom:30px}
+@media(max-width:700px){main{grid-template-columns:1fr}body{padding:18px}section{padding:17px}}
+</style>
+<header><strong>◉ &nbsp;ClaimLens</strong><small>SNLP &nbsp; / &nbsp; Offline demo</small></header>
+<h1>What shapes a claim’s score?</h1>
+<p>Explore how wording affects a model trained on US political claims. It cannot verify facts.</p>
+<main><section><h2><label for="claim">English statement</label></h2>
+<textarea id="claim" maxlength="800">The city doubled its spending on public transport last year.</textarea>
+<div class="between"><button id="sample">Next example</button><button id="run">Analyze claim →</button></div>
+<div id="error" role="alert"></div><p>Up to 80 words. Your text stays in this browser.</p></section>
+<section aria-live="polite"><h2>Hybrid review score</h2><div class="between"><span id="score"></span><b id="flag"></b></div><p>Scores of 0.50 or higher trigger review. This score is not a probability of falsehood.</p>
+<div id="bars"></div></section>
+<section id="details"><h2>Which words change the score?</h2><p>Each row shows the original score minus the score after removing one word. A positive value means the word raised the review score in this sentence.</p><div id="effects"></div></section></main>
+<footer><span>LIAR dataset · 1,013 test claims · Hybrid macro-F1 0.623</span><span>Yash Rajesh Salot</span></footer>
+<script src="model.js"></script><script src="engine.js"></script><script>
+const el=id=>document.getElementById(id);
+const samples=["The state has never raised taxes on small businesses.","The unemployment rate fell by two percent in June.",el("claim").value];
+let index=0;
+function clearOutput(){for(const id of ["score","flag","effects","bars","error"])el(id).replaceChildren()}
+function row(parent,left,right){
+ const div=document.createElement("div"); div.className="between";
+ const label=document.createElement("span"), value=document.createElement("b");
+ label.textContent=left;value.textContent=right;div.append(label,value);el(parent).append(div);
+}
+function run(){
+ clearOutput();
+ try{
+ const r=analyze(el("claim").value);
+ el("score").textContent=r.hybrid.toFixed(3);el("flag").textContent=r.hybrid>=.5?"Review suggested":"Below threshold";
+ for(const [label,x] of [["Word model · 75%",r.linear],["Neural model · 25%",r.neural]]){
+ row("bars",label,x.toFixed(3));const bar=document.createElement("progress");bar.value=x;bar.setAttribute("aria-label",label);el("bars").append(bar)}
+ for(const d of r.effects.slice(0,5))row("effects",(d.index+1)+" · "+d.word,(d.drop>0?"+":"")+d.drop.toFixed(4));
+ }catch(e){el("error").textContent=e.message}
+}
+el("claim").oninput=clearOutput;el("run").onclick=run;
+el("sample").onclick=()=>{el("claim").value=samples[index++%samples.length];run()};run();
+</script></html>
